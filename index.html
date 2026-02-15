@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tea Leaf Language - Ta'ang</title>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <style>
+        :root {
+            --maroon: #6e0d0d;
+            --dark-maroon: #4a0606;
+            --pattern-red: #5d0909; 
+            --cream: #fdf5e6;
+            --gold: #d4af37;
+            --tea-green: #4F7942;
+            --glass: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            background-color: var(--dark-maroon);
+            background-image: 
+                linear-gradient(rgba(74, 6, 6, 0.85), rgba(42, 3, 3, 0.95)),
+                conic-gradient(from 0deg at 50% 50%, var(--pattern-red) 0deg 90deg, var(--dark-maroon) 90deg 180deg, var(--pattern-red) 180deg 270deg, var(--dark-maroon) 270deg 360deg);
+            background-size: 100% 100%, 45px 45px; 
+            background-attachment: fixed;
+            color: var(--cream);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- Settings & Switch Styles --- */
+        .switch { position: relative; display: inline-block; width: 46px; height: 22px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--maroon); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        /* --- Updated Note Modal Styles (Rich Text Support) --- */
+        #note-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 10001;
+            justify-content: center; align-items: center;
+        }
+        .note-box {
+            background: var(--cream);
+            padding: 20px;
+            border-radius: 25px;
+            width: 85%;
+            max-width: 350px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .note-toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+            background: #eee;
+            padding: 8px;
+            border-radius: 12px;
+            justify-content: center;
+        }
+        .tool-btn {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 5px 12px;
+            cursor: pointer;
+            font-weight: bold;
+            color: var(--maroon);
+            font-size: 14px;
+        }
+        .note-area {
+            width: 100%;
+            height: 180px;
+            border: 2px solid #eee;
+            border-radius: 15px;
+            padding: 12px;
+            font-family: inherit;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            background: white;
+            color: #333;
+            text-align: left;
+            outline: none;
+            font-size: 1rem;
+        }
+
+        /* --- Floating Draggable Note Button --- */
+        #floating-note-btn {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            background: var(--gold);
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            border: 3px solid var(--cream);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: grab;
+            z-index: 999;
+            touch-action: none;
+        }
+
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, var(--maroon), #2a0303);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease, visibility 0.8s;
+        }
+
+        .splash-content { text-align: center; }
+        .logo-wrapper { width: 120px; height: 120px; margin: 0 auto 20px; animation: pulse 2s infinite ease-in-out; }
+        .splash-logo { width: 100%; filter: drop-shadow(0 0 15px rgba(212, 175, 55, 0.4)); }
+        .app-name { color: var(--gold); font-size: 2.2rem; letter-spacing: 4px; margin: 10px 0 5px; font-weight: 900; }
+        .loader { width: 150px; height: 4px; background: rgba(255, 255, 255, 0.1); border-radius: 10px; margin: 20px auto 0; overflow: hidden; }
+        .loader-bar { width: 0%; height: 100%; background: var(--gold); animation: loading 2.5s forwards ease-in-out; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+        @keyframes loading { 0% { width: 0%; } 100% { width: 100%; } }
+        .fade-out { opacity: 0; visibility: hidden; }
+
+        .dialect-bar { width: 100%; background: rgba(0,0,0,0.6); padding: 15px 0; display: flex; justify-content: center; gap: 10px; position: sticky; top: 0; z-index: 100; backdrop-filter: blur(8px); }
+        .dialect-btn { background: transparent; border: 1.5px solid var(--gold); color: var(--gold); padding: 6px 18px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; transition: 0.3s; }
+        .dialect-btn.active { background: var(--gold); color: var(--maroon); font-weight: bold; }
+
+        .streak-container { position: relative; width: 220px; height: 220px; margin: 20px 0; display: flex; justify-content: center; align-items: center; }
+        .streak-number { font-size: 3.5rem; font-weight: 900; color: var(--gold); z-index: 5; text-shadow: 2px 2px 10px rgba(0,0,0,0.5); }
+        .leaf-svg { position: absolute; width: 60px; height: 60px; transition: 0.5s ease; }
+        .l1 { top: 0; transform: rotate(0deg); }
+        .l2 { right: 10px; top: 40px; transform: rotate(72deg); }
+        .l3 { right: 40px; bottom: 0; transform: rotate(144deg); }
+        .l4 { left: 40px; bottom: 0; transform: rotate(216deg); }
+        .l5 { left: 10px; top: 40px; transform: rotate(288deg); }
+
+        .card { background: var(--cream); color: var(--maroon); width: 85%; max-width: 380px; border-radius: 25px; padding: 25px; text-align: center; box-shadow: 0 15px 35px rgba(0,0,0,0.6); margin-bottom: 30px; }
+        .word-main { font-size: 2.5rem; margin: 10px 0; font-weight: bold; }
+        .word-sub { color: #666; font-style: italic; margin-bottom: 20px; }
+
+        .action-btns { display: flex; justify-content: center; gap: 20px; margin-top: 15px; }
+        .circle-btn { width: 55px; height: 55px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.3s; }
+        .btn-audio { background: #eee; color: var(--maroon); }
+        .btn-mic { background: var(--maroon); color: white; box-shadow: 0 4px 10px rgba(110, 13, 13, 0.3); }
+
+        .level-section { width: 85%; max-width: 380px; margin-bottom: 100px; }
+        .level-info { display: flex; justify-content: space-between; color: var(--gold); font-size: 0.85rem; margin-bottom: 8px; }
+        .progress-bg { height: 12px; background: rgba(255,255,255,0.1); border-radius: 10px; overflow: hidden; border: 1px solid rgba(212, 175, 55, 0.3); }
+        .progress-fill { width: 45%; height: 100%; background: linear-gradient(90deg, var(--gold), #ffdf80); }
+
+        .settings-btn { position: fixed; bottom: 90px; left: 20px; background: var(--gold); padding: 10px; border-radius: 50%; border: 3px solid var(--cream); cursor: pointer; box-shadow: 0 5px 15px rgba(0,0,0,0.3); z-index: 90; }
+
+        .nav { position: fixed; bottom: 0; width: 100%; background: rgba(42, 3, 3, 0.95); display: flex; justify-content: space-around; padding: 12px 0; border-top: 1px solid var(--gold); backdrop-filter: blur(10px); z-index: 100; }
+        .nav-item { color: var(--cream); text-decoration: none; text-align: center; font-size: 0.7rem; opacity: 0.6; }
+        .nav-item.active { opacity: 1; color: var(--gold); }
+    </style>
+</head>
+<body>
+
+    <div id="settings-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:10000; justify-content:center; align-items:center;">
+        <div style="background:var(--cream); color:var(--maroon); padding:25px; border-radius:25px; width:80%; max-width:300px; text-align:center; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+            <h3 style="margin-top:0;">ဆက်တင်များ</h3>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin:25px 0; font-weight: bold;">
+                <span>တုန်ခါမှု (Vibration)</span>
+                <label class="switch">
+                    <input type="checkbox" id="vibration-toggle" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <button onclick="toggleSettings()" style="background:var(--maroon); color:white; border:none; padding:12px 30px; border-radius:15px; cursor:pointer; font-weight:bold; width:100%;">ပိတ်မည်</button>
+        </div>
+    </div>
+
+    <div id="note-modal">
+        <div class="note-box">
+            <h3 style="color:var(--maroon); margin-top:0;">မှတ်စု (Notes)</h3>
+            
+            <div class="note-toolbar">
+                <button class="tool-btn" onclick="formatText('bold')">B</button>
+                <button class="tool-btn" onclick="formatText('italic')" style="font-style: italic;">I</button>
+                <button class="tool-btn" onclick="formatText('backColor', 'yellow')">🖌️</button>
+                <button class="tool-btn" onclick="formatText('foreColor', '#6e0d0d')">🎨</button>
+            </div>
+
+            <div id="note-input" class="note-area" contenteditable="true" placeholder="ဒီနေရာမှာ မှတ်သားပါ..."></div>
+
+            <div style="display:flex; gap:10px;">
+                <button onclick="saveNote()" style="flex:1; background:var(--maroon); color:white; border:none; padding:12px; border-radius:12px; cursor:pointer; font-weight:bold;">သိမ်းမည်</button>
+                <button onclick="toggleNote()" style="flex:1; background:#ccc; border:none; padding:12px; border-radius:12px; cursor:pointer; font-weight:bold;">ပိတ်မည်</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="splash-screen">
+        <div class="splash-content">
+            <div class="logo-wrapper">
+                <svg viewBox="0 0 100 100" class="splash-logo">
+                    <path d="M50 90 C 20 90, 5 50, 50 10 C 95 50, 80 90, 50 90" fill="#4F7942"/>
+                    <path d="M50 90 L 50 15" stroke="#d4af37" stroke-width="3" fill="none"/>
+                    <path d="M50 45 L 75 30 M 50 60 L 25 45 M 50 75 L 70 65" stroke="#d4af37" stroke-width="2" fill="none"/>
+                </svg>
+            </div>
+            <h1 class="app-name">TEA LEAF</h1>
+            <p style="color: var(--cream); opacity: 0.8;">Ta'ang Language App</p>
+            <div class="loader"><div class="loader-bar"></div></div>
+        </div>
+    </div>
+
+    <div class="dialect-bar">
+        <button class="dialect-btn active">နီရရတ် (Pale)</button>
+        <button class="dialect-btn">ငုတာ (Rumai)</button>
+        <button class="dialect-btn">ရှာယန်း</button>
+    </div>
+
+    <div class="streak-container">
+        <div class="streak-number">၅</div>
+        <div class="leaf-svg l1"><svg viewBox="0 0 100 100"><path d="M50 80 C 20 80, 10 50, 50 20 C 90 50, 80 80, 50 80" fill="#4F7942"/><path d="M50 80 L 50 25" stroke="#3e5f34" stroke-width="2" fill="none"/></svg></div>
+        <div class="leaf-svg l2"><svg viewBox="0 0 100 100"><path d="M50 80 C 20 80, 10 50, 50 20 C 90 50, 80 80, 50 80" fill="#4F7942"/><path d="M50 80 L 50 25" stroke="#3e5f34" stroke-width="2" fill="none"/></svg></div>
+        <div class="leaf-svg l3"><svg viewBox="0 0 100 100"><path d="M50 80 C 20 80, 10 50, 50 20 C 90 50, 80 80, 50 80" fill="#4F7942"/><path d="M50 80 L 50 25" stroke="#3e5f34" stroke-width="2" fill="none"/></svg></div>
+        <div class="leaf-svg l4"><svg viewBox="0 0 100 100"><path d="M50 80 C 20 80, 10 50, 50 20 C 90 50, 80 80, 50 80" fill="#4F7942"/><path d="M50 80 L 50 25" stroke="#3e5f34" stroke-width="2" fill="none"/></svg></div>
+        <div class="leaf-svg l5"><svg viewBox="0 0 100 100"><path d="M50 80 C 20 80, 10 50, 50 20 C 90 50, 80 80, 50 80" fill="#4F7942"/><path d="M50 80 L 50 25" stroke="#3e5f34" stroke-width="2" fill="none"/></svg></div>
+    </div>
+    <p style="color: var(--gold); margin-top: -10px; margin-bottom: 25px;">လက်ဖက်ညွန့် ၅ ညွန့် ရှင်သန်နေပြီ</p>
+
+    <div class="card">
+        <div style="width: 100%; height: 160px; background: #eee; border-radius: 15px; display: flex; align-items: center; justify-content: center; color: #ccc;">
+            <span class="material-icons-round" style="font-size: 50px;">image</span>
+        </div>
+        <h1 class="word-main">ရိုဆေ</h1>
+        <p class="word-sub">Ro Say (မင်္ဂလာပါ)</p>
+        <div class="action-btns">
+            <button class="circle-btn btn-audio"><span class="material-icons-round">volume_up</span></button>
+            <button class="circle-btn btn-mic"><span class="material-icons-round">mic</span></button>
+        </div>
+    </div>
+
+    <div class="level-section">
+        <div class="level-info"><span>Tea Picker</span><span>Village Elder</span></div>
+        <div class="progress-bg"><div class="progress-fill"></div></div>
+    </div>
+
+    <div class="settings-btn" onclick="toggleSettings()">
+        <span class="material-icons-round" style="font-size: 30px; color: var(--maroon);">settings</span>
+    </div>
+
+    <div id="floating-note-btn">
+        <span class="material-icons-round" style="font-size: 35px; color: var(--maroon);">edit_note</span>
+    </div>
+
+    <nav class="nav">
+        <a href="#" class="nav-item active"><span class="material-icons-round">home</span><br>ပင်မ</a>
+        <a href="#" class="nav-item"><span class="material-icons-round">book</span><br>အဘိဓာန်</a>
+        <a href="#" class="nav-item"><span class="material-icons-round">event</span><br>ပြက္ခဒိန်</a>
+        <a href="#" class="nav-item"><span class="material-icons-round">account_circle</span><br>ကိုယ်ရေး</a>
+    </nav>
+
+    <script>
+        // ၁။ Vibration Control Utility
+        function hapticFeedback() {
+            const vibrationEnabled = document.getElementById('vibration-toggle').checked;
+            if (vibrationEnabled && navigator.vibrate) {
+                navigator.vibrate(40);
+            }
+        }
+
+        // ၂။ Toggle Settings Modal
+        function toggleSettings() {
+            const modal = document.getElementById('settings-modal');
+            modal.style.display = (modal.style.display === 'none' || modal.style.display === '') ? 'flex' : 'none';
+        }
+
+        // ၃။ Rich Text Formatting
+        function formatText(command, value = null) {
+            document.execCommand(command, false, value);
+            hapticFeedback();
+        }
+
+        // ၄။ Note Functions
+        function toggleNote() {
+            const modal = document.getElementById('note-modal');
+            modal.style.display = (modal.style.display === 'flex') ? 'none' : 'flex';
+            if(modal.style.display === 'flex') hapticFeedback();
+        }
+
+        function saveNote() {
+            const noteContent = document.getElementById('note-input').innerHTML;
+            localStorage.setItem('taang_rich_note', noteContent);
+            hapticFeedback();
+            alert('မှတ်စုကို ပုံစံချပြီး သိမ်းဆည်းလိုက်ပါပြီ။');
+            toggleNote();
+        }
+
+        // ၅။ Draggable Logic for Floating Button (Boundary Constraints ပြင်ဆင်ပြီး)
+        const noteBtn = document.getElementById('floating-note-btn');
+        let isDragging = false;
+
+        noteBtn.addEventListener('touchstart', (e) => {
+            isDragging = false;
+        });
+
+        noteBtn.addEventListener('touchmove', (e) => {
+            isDragging = true;
+            let touch = e.touches[0];
+            
+            // ခလုတ်အရွယ်အစား
+            const btnSize = 65;
+            const margin = 10; // Screen အစွန်းကနေ ချန်ထားမယ့်အကွာအဝေး
+
+            // အမြင့်ဆုံး ရွှေ့လို့ရမယ့် တည်နေရာများ
+            const maxX = window.innerWidth - btnSize - margin;
+            const maxY = window.innerHeight - btnSize - 80; // Nav bar ကို ကာမသွားအောင် 80px လျှော့ထားသည်
+
+            // လက်ရှိလက်ချောင်း တည်နေရာမှ ခလုတ်တည်နေရာကို တွက်ချက်ခြင်း
+            let newX = touch.clientX - 32;
+            let newY = touch.clientY - 32;
+
+            // --- နယ်နိမိတ် စစ်ဆေးခြင်း ---
+            if (newX < margin) newX = margin;
+            if (newX > maxX) newX = maxX;
+            if (newY < margin) newY = margin;
+            if (newY > maxY) newY = maxY;
+
+            noteBtn.style.left = newX + 'px';
+            noteBtn.style.top = newY + 'px';
+            noteBtn.style.right = 'auto';
+            noteBtn.style.bottom = 'auto';
+            
+            // စာမျက်နှာပါ လိုက်မရွေ့အောင် တားဆီးခြင်း
+            e.preventDefault();
+        }, { passive: false });
+
+        noteBtn.addEventListener('touchend', (e) => {
+            if (!isDragging) {
+                toggleNote();
+            }
+        });
+
+        // ၆။ App Initialization & Splash Screen
+        window.addEventListener('load', () => {
+            const savedNote = localStorage.getItem('taang_rich_note');
+            if(savedNote) document.getElementById('note-input').innerHTML = savedNote;
+
+            setTimeout(() => {
+                const splash = document.getElementById('splash-screen');
+                if(splash) splash.classList.add('fade-out');
+            }, 3000);
+        });
+
+        // ၇။ Dialect Selector & Nav Interaction
+        document.querySelectorAll('.dialect-btn, .nav-item').forEach(el => {
+            el.addEventListener('click', function() {
+                hapticFeedback();
+                const selector = this.classList.contains('dialect-btn') ? '.dialect-btn.active' : '.nav-item.active';
+                document.querySelector(selector).classList.remove('active');
+                this.classList.add('active');
+            });
+        });
+
+        // ၈။ Audio & Mic Interaction
+        const micBtn = document.querySelector('.btn-mic');
+        if(micBtn) {
+            micBtn.addEventListener('click', () => {
+                hapticFeedback();
+                micBtn.style.transform = "scale(0.9)";
+                micBtn.style.background = "#ff4444";
+                setTimeout(() => {
+                    micBtn.style.transform = "scale(1)";
+                    micBtn.style.background = "var(--maroon)";
+                }, 1000);
+            });
+        }
+    </script>
+</body>
+</html>
